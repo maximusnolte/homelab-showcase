@@ -1,0 +1,101 @@
+
+services:
+
+  # ========================================
+  # JELLYFIN - Media Server
+  # ========================================
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:latest
+    container_name: jellyfin
+
+    environment:
+      PUID: ${PUID}
+      PGID: ${PGID}
+      TZ: Europe/Berlin
+      JELLYFIN_CACHE_DIR: /cache
+
+    devices:
+      - /dev/dri:/dev/dri
+
+    volumes:
+      # Konfiguration und Datenbank (lokal)
+      - /opt/jellyfin/config:/config
+
+      # TrueNAS - Medien (Lesen + Schreiben)
+      - /mnt/media:/media:rw
+
+      # Lokale SSD - Cache
+      - /mnt/ssd/jellyfin/cache:/cache:rw
+
+      # Lokale SSD - Metadaten
+      - /mnt/ssd/jellyfin/metadata:/metadata:rw
+
+    ports:
+      - "8096:8096"
+    networks:
+      - media-net
+
+    restart: unless-stopped
+
+  # ========================================
+  # STREAMYSTATS - Analytics & Stats (All-in-One)
+  # ========================================
+  streamystats:
+    image: ghcr.io/fredrikburmester/streamystats-aio:latest
+    container_name: streamystats
+    environment:
+      TZ: Europe/Berlin
+      NODE_ENV: production
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${STREAMYSTATS_DB_PASSWORD}
+      POSTGRES_DB: streamystats
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      SESSION_SECRET: ${STREAMYSTATS_SESSION_SECRET}
+      NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${STREAMYSTATS_ENCRYPTION_KEY}
+    volumes:
+      - streamystats_data:/var/lib/postgresql/data
+    ports:
+      - "3001:3000"
+    stop_grace_period: 60s
+    networks:
+      - media-net
+    restart: unless-stopped
+
+
+  # ========================================
+  # RECLAIMERR - Media Cleanup
+  # ========================================
+  reclaimerr:
+    image: ghcr.io/jessielw/reclaimerr:latest
+    container_name: reclaimerr
+    environment:
+      TZ: Europe/Berlin
+      DATA_DIR: ./data
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      CORS_ORIGINS: http://localhost:7565
+    volumes:
+      - /opt/reclaimerr/config:/app/data:rw
+      # Optional: uncomment if you want Reclaimerr to check/move files directly on disk
+      # - /mnt/media:/media:rw
+    ports:
+      - "7565:8000"
+    healthcheck:
+      test: timeout 10s bash -c ':> /dev/tcp/127.0.0.1/8000' || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    networks:
+      - media-net
+    restart: on-failure:5
+
+volumes:
+  streamystats_data:
+    external: true
+    name: media-server_streamystats_data
+
+networks:
+  media-net:
+    external: true

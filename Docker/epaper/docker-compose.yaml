@@ -1,0 +1,24 @@
+services:
+  # ==========================================
+  # KAVITA - E-Books, Comics & Manga
+  # ==========================================
+  kavita:
+    image: lscr.io/linuxserver/kavita:latest
+    container_name: kavita
+    environment:
+      PUID: "3004"
+      PGID: "3005"
+      TZ: Europe/Berlin
+      UMASK: "002"
+    volumes:
+      - /opt/kavita/config:/config
+      - /mnt/epaper:/data:rw
+    ports:
+      - "${HOST_IP}:5000:5000"
+    networks:
+      - media-net
+    restart: unless-stopped
+
+networks:
+  media-net:
+    external: true
