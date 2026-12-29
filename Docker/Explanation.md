@@ -7,6 +7,7 @@ All sensitive values (passwords, API keys, tokens, and internal domains/IPs) hav
 ---
 <img width="1851" height="1000" alt="image" src="https://github.com/user-attachments/assets/6211daa8-ef17-4947-ac03-e0112dd43012" />
 ---
+
 ## Folder Structure
 
 ### `networking/`
